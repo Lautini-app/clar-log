@@ -297,7 +297,7 @@ function DetailView({ panel, onClose }: { panel: DetailPanel; onClose: () => voi
   const EMOTION_LABELS: Record<string, string> = {
     "Verzweifelt": "😰", "Traurig": "😢", "Melancholisch": "😔", "Ängstlich": "😟",
     "Wütend": "😡", "Ich fühle gar nichts": "😶",
-    "Ruhig und okay": "😌", "Ausgeglichen": "😊", "Froh / glücklich": "😄",
+    "Ruhig und okay": "😌", "Ausgeglichen": "😊", "Froh / glücklich": "😄", "Zuversichtlich": "🙂",
     "Aufgeregt": "🤩", "Euphorisch": "🥳",
   };
 
