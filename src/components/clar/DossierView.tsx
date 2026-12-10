@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { DayLog, Medication, Settings, WellbeingAnswer } from "@/lib/clar-storage";
 import { listObserverObservations } from "@/lib/clar-observers";
 
@@ -53,6 +53,8 @@ function slotVal(log: DayLog | undefined, id: string, slotName: "morning" | "mid
   const ans = s?.answers?.[id] as WellbeingAnswer | undefined;
   return ans?.value !== undefined ? (ans.value as number) : undefined;
 }
+
+const HYPERFOCUS_DURATION_LABELS = ["unter 30 Min.", "30–60 Min.", "1–2 Std.", "über 2 Std."];
 
 function slotAnswer(log: DayLog | undefined, id: string, slotName: "morning" | "midday" | "evening"): unknown {
   if (!log) return undefined;
@@ -441,6 +443,31 @@ function DetailView({ panel, onClose }: { panel: DetailPanel; onClose: () => voi
                     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       {slots.map(s => <Bdg key={s} label="Hyperfokus" sub={SLOT_LABELS[s]} bg="#E8DFFF" color="#6B21A8" />)}
                     </div>
+                    {slots.map(s => {
+                      const dur = slotAnswer(log, "hyperfocus_duration", s);
+                      const list = (id: string) => {
+                        const v = slotAnswer(log, id, s);
+                        return Array.isArray(v) && v.length > 0 ? v.join(", ") : undefined;
+                      };
+                      const rows: [string, string | undefined][] = [
+                        ["Dauer", typeof dur === "number" ? HYPERFOCUS_DURATION_LABELS[dur - 1] : undefined],
+                        ["Womit", list("hyperfocus_topic")],
+                        ["Vergessen", list("hyperfocus_forgot")],
+                        ["Ende", list("hyperfocus_end")],
+                      ];
+                      const filled = rows.filter(([, v]) => v);
+                      if (filled.length === 0) return null;
+                      return (
+                        <div key={s} style={{ marginTop: 8, fontSize: 13, color: "#374151", display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 10px" }}>
+                          {filled.map(([k, v]) => (
+                            <Fragment key={k}>
+                              <span style={{ color: "#6B7280" }}>{k}</span>
+                              <span>{v}</span>
+                            </Fragment>
+                          ))}
+                        </div>
+                      );
+                    })}
                   </div>
                 );
               })}

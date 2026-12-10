@@ -177,6 +177,12 @@ const QUESTION_GROUPS: QuestionGroup[] = [
     variant: "general",
   },
   {
+    id: "focus_evening",
+    title: "Fokus & Hyperfokus",
+    slots: ["evening"],
+    items: ["tasks_done", "hyperfocus", "hyperfocus_duration", "hyperfocus_topic", "hyperfocus_forgot", "hyperfocus_end"],
+  },
+  {
     id: "social",
     title: "Soziales & Stress",
     slots: ["evening"],
@@ -387,6 +393,32 @@ export const WELLBEING_CATALOG: WellbeingItem[] = [
   { id: "thought_racing", category: "concentration", label: "Gedankenrasen", kind: "scale" },
   { id: "hyperfocus", category: "concentration", label: "Hyperfokus heute", kind: "boolean", slots: ["evening"] },
   { id: "tasks_done", category: "concentration", label: "Aufgaben fertiggestellt", kind: "scale", slots: ["evening"] },
+  // Folgefragen, nur sichtbar wenn hyperfocus = Ja
+  { id: "hyperfocus_duration", category: "concentration", label: "Wie lange dauerte der Hyperfokus?", kind: "scale", slots: ["evening"] },
+  {
+    id: "hyperfocus_topic",
+    category: "concentration",
+    label: "Womit beschäftigt?",
+    kind: "multiselect",
+    slots: ["evening"],
+    options: ["Gamen", "Handy / Social Media", "Video / Serien", "Lesen", "Basteln / Hobby", "Schule / Arbeit", "Anderes"],
+  },
+  {
+    id: "hyperfocus_forgot",
+    category: "concentration",
+    label: "Dabei vergessen?",
+    kind: "multiselect",
+    slots: ["evening"],
+    options: ["Essen", "Trinken", "Pause / WC", "Termin / Aufgabe", "Nichts"],
+  },
+  {
+    id: "hyperfocus_end",
+    category: "concentration",
+    label: "Wie endete er?",
+    kind: "multiselect",
+    slots: ["evening"],
+    options: ["Selbst aufgehört", "Von aussen unterbrochen", "Aus Erschöpfung"],
+  },
 
   { id: "rebound_today", category: "rebound", label: "Hattest du heute einen Rebound?", kind: "boolean" },
   { id: "rebound_time", category: "rebound", label: "Rebound-Zeitpunkt", kind: "time", slots: ["evening"] },

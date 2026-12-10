@@ -9,30 +9,29 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as DatenschutzRouteImport } from './routes/datenschutz'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AgbRouteImport } from './routes/agb'
-import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as TagebuchTokenRouteImport } from './routes/tagebuch.$token'
-import { Route as EinladungTokenRouteImport } from './routes/einladung.$token'
-import { Route as DossierTokenRouteImport } from './routes/dossier.$token'
-import { Route as BeobachtungTokenRouteImport } from './routes/beobachtung.$token'
-import { Route as AuthenticatedPeriodenRouteImport } from './routes/_authenticated.perioden'
-import { Route as AuthenticatedHilfeRouteImport } from './routes/_authenticated.hilfe'
-import { Route as AuthenticatedHeuteRouteImport } from './routes/_authenticated.heute'
-import { Route as AuthenticatedEinstellungenRouteImport } from './routes/_authenticated.einstellungen'
-import { Route as AuthenticatedBerichtRouteImport } from './routes/_authenticated.bericht'
+import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as AgbRouteImport } from './routes/agb'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as DatenschutzRouteImport } from './routes/datenschutz'
 import { Route as AuthenticatedBeobachtenRouteImport } from './routes/_authenticated.beobachten'
+import { Route as AuthenticatedBerichtRouteImport } from './routes/_authenticated.bericht'
+import { Route as AuthenticatedEinstellungenRouteImport } from './routes/_authenticated.einstellungen'
+import { Route as AuthenticatedHeuteRouteImport } from './routes/_authenticated.heute'
+import { Route as AuthenticatedHilfeRouteImport } from './routes/_authenticated.hilfe'
+import { Route as AuthenticatedPeriodenRouteImport } from './routes/_authenticated.perioden'
+import { Route as BeobachtungTokenRouteImport } from './routes/beobachtung.$token'
+import { Route as DossierTokenRouteImport } from './routes/dossier.$token'
+import { Route as EinladungTokenRouteImport } from './routes/einladung.$token'
+import { Route as TagebuchTokenRouteImport } from './routes/tagebuch.$token'
 
-const DatenschutzRoute = DatenschutzRouteImport.update({
-  id: '/datenschutz',
-  path: '/datenschutz',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const AuthenticatedRoute = AuthenticatedRouteImport.update({
+  id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AgbRoute = AgbRouteImport.update({
@@ -40,48 +39,24 @@ const AgbRoute = AgbRouteImport.update({
   path: '/agb',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedRoute = AuthenticatedRouteImport.update({
-  id: '/_authenticated',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const DatenschutzRoute = DatenschutzRouteImport.update({
+  id: '/datenschutz',
+  path: '/datenschutz',
   getParentRoute: () => rootRouteImport,
 } as any)
-const TagebuchTokenRoute = TagebuchTokenRouteImport.update({
-  id: '/tagebuch/$token',
-  path: '/tagebuch/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EinladungTokenRoute = EinladungTokenRouteImport.update({
-  id: '/einladung/$token',
-  path: '/einladung/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DossierTokenRoute = DossierTokenRouteImport.update({
-  id: '/dossier/$token',
-  path: '/dossier/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BeobachtungTokenRoute = BeobachtungTokenRouteImport.update({
-  id: '/beobachtung/$token',
-  path: '/beobachtung/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthenticatedPeriodenRoute = AuthenticatedPeriodenRouteImport.update({
-  id: '/perioden',
-  path: '/perioden',
+const AuthenticatedBeobachtenRoute = AuthenticatedBeobachtenRouteImport.update({
+  id: '/beobachten',
+  path: '/beobachten',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedHilfeRoute = AuthenticatedHilfeRouteImport.update({
-  id: '/hilfe',
-  path: '/hilfe',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedHeuteRoute = AuthenticatedHeuteRouteImport.update({
-  id: '/heute',
-  path: '/heute',
+const AuthenticatedBerichtRoute = AuthenticatedBerichtRouteImport.update({
+  id: '/bericht',
+  path: '/bericht',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedEinstellungenRoute =
@@ -90,15 +65,40 @@ const AuthenticatedEinstellungenRoute =
     path: '/einstellungen',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedBerichtRoute = AuthenticatedBerichtRouteImport.update({
-  id: '/bericht',
-  path: '/bericht',
+const AuthenticatedHeuteRoute = AuthenticatedHeuteRouteImport.update({
+  id: '/heute',
+  path: '/heute',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
-const AuthenticatedBeobachtenRoute = AuthenticatedBeobachtenRouteImport.update({
-  id: '/beobachten',
-  path: '/beobachten',
+const AuthenticatedHilfeRoute = AuthenticatedHilfeRouteImport.update({
+  id: '/hilfe',
+  path: '/hilfe',
   getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedPeriodenRoute = AuthenticatedPeriodenRouteImport.update({
+  id: '/perioden',
+  path: '/perioden',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const BeobachtungTokenRoute = BeobachtungTokenRouteImport.update({
+  id: '/beobachtung/$token',
+  path: '/beobachtung/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DossierTokenRoute = DossierTokenRouteImport.update({
+  id: '/dossier/$token',
+  path: '/dossier/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EinladungTokenRoute = EinladungTokenRouteImport.update({
+  id: '/einladung/$token',
+  path: '/einladung/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TagebuchTokenRoute = TagebuchTokenRouteImport.update({
+  id: '/tagebuch/$token',
+  path: '/tagebuch/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -217,25 +217,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/datenschutz': {
-      id: '/datenschutz'
-      path: '/datenschutz'
-      fullPath: '/datenschutz'
-      preLoaderRoute: typeof DatenschutzRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/agb': {
-      id: '/agb'
-      path: '/agb'
-      fullPath: '/agb'
-      preLoaderRoute: typeof AgbRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -245,67 +231,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/agb': {
+      id: '/agb'
+      path: '/agb'
+      fullPath: '/agb'
+      preLoaderRoute: typeof AgbRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/tagebuch/$token': {
-      id: '/tagebuch/$token'
-      path: '/tagebuch/$token'
-      fullPath: '/tagebuch/$token'
-      preLoaderRoute: typeof TagebuchTokenRouteImport
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/einladung/$token': {
-      id: '/einladung/$token'
-      path: '/einladung/$token'
-      fullPath: '/einladung/$token'
-      preLoaderRoute: typeof EinladungTokenRouteImport
+    '/datenschutz': {
+      id: '/datenschutz'
+      path: '/datenschutz'
+      fullPath: '/datenschutz'
+      preLoaderRoute: typeof DatenschutzRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/dossier/$token': {
-      id: '/dossier/$token'
-      path: '/dossier/$token'
-      fullPath: '/dossier/$token'
-      preLoaderRoute: typeof DossierTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/beobachtung/$token': {
-      id: '/beobachtung/$token'
-      path: '/beobachtung/$token'
-      fullPath: '/beobachtung/$token'
-      preLoaderRoute: typeof BeobachtungTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/_authenticated/perioden': {
-      id: '/_authenticated/perioden'
-      path: '/perioden'
-      fullPath: '/perioden'
-      preLoaderRoute: typeof AuthenticatedPeriodenRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/hilfe': {
-      id: '/_authenticated/hilfe'
-      path: '/hilfe'
-      fullPath: '/hilfe'
-      preLoaderRoute: typeof AuthenticatedHilfeRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/heute': {
-      id: '/_authenticated/heute'
-      path: '/heute'
-      fullPath: '/heute'
-      preLoaderRoute: typeof AuthenticatedHeuteRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/einstellungen': {
-      id: '/_authenticated/einstellungen'
-      path: '/einstellungen'
-      fullPath: '/einstellungen'
-      preLoaderRoute: typeof AuthenticatedEinstellungenRouteImport
+    '/_authenticated/beobachten': {
+      id: '/_authenticated/beobachten'
+      path: '/beobachten'
+      fullPath: '/beobachten'
+      preLoaderRoute: typeof AuthenticatedBeobachtenRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/bericht': {
@@ -315,12 +266,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedBerichtRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/beobachten': {
-      id: '/_authenticated/beobachten'
-      path: '/beobachten'
-      fullPath: '/beobachten'
-      preLoaderRoute: typeof AuthenticatedBeobachtenRouteImport
+    '/_authenticated/einstellungen': {
+      id: '/_authenticated/einstellungen'
+      path: '/einstellungen'
+      fullPath: '/einstellungen'
+      preLoaderRoute: typeof AuthenticatedEinstellungenRouteImport
       parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/heute': {
+      id: '/_authenticated/heute'
+      path: '/heute'
+      fullPath: '/heute'
+      preLoaderRoute: typeof AuthenticatedHeuteRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/hilfe': {
+      id: '/_authenticated/hilfe'
+      path: '/hilfe'
+      fullPath: '/hilfe'
+      preLoaderRoute: typeof AuthenticatedHilfeRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/perioden': {
+      id: '/_authenticated/perioden'
+      path: '/perioden'
+      fullPath: '/perioden'
+      preLoaderRoute: typeof AuthenticatedPeriodenRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/beobachtung/$token': {
+      id: '/beobachtung/$token'
+      path: '/beobachtung/$token'
+      fullPath: '/beobachtung/$token'
+      preLoaderRoute: typeof BeobachtungTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dossier/$token': {
+      id: '/dossier/$token'
+      path: '/dossier/$token'
+      fullPath: '/dossier/$token'
+      preLoaderRoute: typeof DossierTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/einladung/$token': {
+      id: '/einladung/$token'
+      path: '/einladung/$token'
+      fullPath: '/einladung/$token'
+      preLoaderRoute: typeof EinladungTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tagebuch/$token': {
+      id: '/tagebuch/$token'
+      path: '/tagebuch/$token'
+      fullPath: '/tagebuch/$token'
+      preLoaderRoute: typeof TagebuchTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
