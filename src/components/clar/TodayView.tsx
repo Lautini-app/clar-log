@@ -153,14 +153,12 @@ export function MedicationEditor({
             <div className="rounded-xl border border-border bg-card p-3">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">Erinnerungen</p>
               <div className="flex flex-col gap-2">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={med.remindPush ?? false} onChange={(e) => update(med.id, { remindPush: e.target.checked })} className="rounded" />
-                  Push-Benachrichtigung
-                </label>
+                {/* Push-Versand noch nicht umgesetzt – Checkbox ausgeblendet, bis Edge Function + Cron live sind. */}
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={med.remindCalendar ?? false} onChange={(e) => update(med.id, { remindCalendar: e.target.checked })} className="rounded" />
                   Kalender-Eintrag erstellen
                 </label>
+                <p className="text-xs text-muted-foreground">Push-Erinnerungen folgen bald. Bis dann: Kalender-Abo in den Einstellungen.</p>
               </div>
             </div>
           </div>
