@@ -116,8 +116,24 @@ const SCALE_OPTIONS: Record<string, string[]> = {
   stomachache:           ["gar nicht", "leicht", "deutlich", "sehr stark"],
   dry_mouth:             ["gar nicht", "leicht", "deutlich", "sehr stark"],
 
+  // Fokus & Hyperfokus
+  hyperfocus_duration:   ["unter 30 Min.", "30–60 Min.", "1–2 Std.", "über 2 Std."],
+
   // Zyklus
   cycle_mood:            ["kein Einfluss", "leichter Einfluss", "deutlicher Einfluss", "sehr starker Einfluss"],
+};
+
+// Folgefragen: nur sichtbar, wenn die Elternfrage mit «Ja» beantwortet ist.
+const FOLLOW_UP_PARENT: Record<string, string> = {
+  tics_note: "tics",
+  rebound_time: "rebound_today",
+  rebound_type: "rebound_today",
+  rebound_intensity: "rebound_today",
+  rebound_duration: "rebound_today",
+  hyperfocus_duration: "hyperfocus",
+  hyperfocus_topic: "hyperfocus",
+  hyperfocus_forgot: "hyperfocus",
+  hyperfocus_end: "hyperfocus",
 };
 
 // Items die für Kinder unter 12 (child_parent) nicht angezeigt werden.
@@ -167,6 +183,12 @@ const CHILD_LABELS: Record<string, string> = {
   school_social:         "Wie war es mit deinen Schulkameraden?",
   stress_level:          "Wie gestresst fühlst du dich?",
   social_interactions:   "Wie war es heute mit anderen Kindern?",
+  hyperfocus:            "Warst du heute lange ganz in etwas versunken?",
+  hyperfocus_duration:   "Wie lange ungefähr?",
+  hyperfocus_topic:      "Womit warst du beschäftigt?",
+  hyperfocus_forgot:     "Hast du dabei etwas vergessen?",
+  hyperfocus_end:        "Wie hat es aufgehört?",
+  tasks_done:            "Hast du deine Aufgaben geschafft?",
   energy_level:          "Wie viel Energie hast du?",
   emotions:              "Wie fühlst du dich gerade?",
 };
@@ -658,7 +680,8 @@ function SlotWizard({
             <div className="space-y-5">
               <h2 className="text-2xl font-semibold">{childMode ? (CHILD_GROUP_TITLES[currentGroup.title] ?? currentGroup.title) : currentGroup.title}</h2>
               {currentItems.filter(item =>
-                !(period.profile === "child_parent" && CHILD_EXCLUDED_ITEMS.has(item.id))
+                !(period.profile === "child_parent" && CHILD_EXCLUDED_ITEMS.has(item.id)) &&
+                !(FOLLOW_UP_PARENT[item.id] && slotLog.answers[FOLLOW_UP_PARENT[item.id]]?.value !== true)
               ).map((item, idx) => (
                 <div key={item.id} className={`space-y-2 ${idx > 0 ? "pt-4 border-t border-border" : ""}`}>
                   <div className="flex items-center gap-2">
@@ -666,11 +689,8 @@ function SlotWizard({
                     <p className="flex-1 text-sm font-semibold text-muted-foreground">{(childMode ? CHILD_LABELS[item.id] : undefined) ?? item.label}</p>
                     <SpeakButton text={(childMode ? CHILD_LABELS[item.id] : undefined) ?? item.label} />
                   </div>
-                  {item.id === "tics_note" && slotLog.answers["tics"]?.value !== true ? null :
-                   ["rebound_time","rebound_type","rebound_intensity","rebound_duration"].includes(item.id) && slotLog.answers["rebound_today"]?.value !== true ? null : (
-                    <WizardInput item={item} answer={slotLog.answers[item.id]} childMode={childMode}
-                      onAnswer={(answer) => patchSlot({ answers: { ...slotLog.answers, [item.id]: { ...answer, slot } } })} />
-                  )}
+                  <WizardInput item={item} answer={slotLog.answers[item.id]} childMode={childMode}
+                    onAnswer={(answer) => patchSlot({ answers: { ...slotLog.answers, [item.id]: { ...answer, slot } } })} />
                 </div>
               ))}
             </div>
