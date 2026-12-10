@@ -173,7 +173,7 @@ const CHILD_LABELS: Record<string, string> = {
 
 const CHILD_GROUP_TITLES: Record<string, string> = {
   "Schlaf": "Schlaf",
-  "Emotionen": "Gefühle",
+  "Gefühle": "Gefühle",
   "Energie": "Energie",
   "Konzentration & Kognition": "Aufpassen & Denken",
   "Körper & Nebenwirkungen": "Körpergefühl",
@@ -187,6 +187,7 @@ const CHILD_EMOTION_NAMES: Record<string, string> = {
   "Verzweifelt": "Ich weiss nicht mehr weiter",
   "Melancholisch": "Ein bisschen traurig ohne Grund",
   "Euphorisch": "Sehr sehr glücklich",
+  "Zuversichtlich": "Ich glaube, es wird gut",
   "Neutral": "Weder gut noch schlecht",
   "Ausgeglichen": "Ruhig und okay",
   "Stärke": "Stärke",
@@ -196,7 +197,7 @@ const CHILD_EMOTION_NAMES: Record<string, string> = {
 const EMOTION_GROUPS: { label: string; positive: boolean | null; emotions: string[] }[] = [
   { label: "Schwierig", positive: false, emotions: ["Verzweifelt", "Traurig", "Melancholisch", "Ängstlich", "Wütend", "Stumpf/Taub"] },
   { label: "Neutral",   positive: null,  emotions: ["Neutral", "Ausgeglichen"] },
-  { label: "Positiv",   positive: true,  emotions: ["Freudig", "Aufgeregt", "Euphorisch"] },
+  { label: "Positiv",   positive: true,  emotions: ["Freudig", "Zuversichtlich", "Aufgeregt", "Euphorisch"] },
 ];
 
 const CATEGORY_ICONS: Record<WellbeingItem["category"], typeof Pill> = {
@@ -369,6 +370,7 @@ function EmotionsInput({ value, onChange, childMode }: { value?: Record<string, 
     { name: "Ich fühle gar nichts", color: "#B4B2A9", textColor: "#444441" },
     { name: "Ruhig und okay",        color: "#9FE1CB", textColor: "#085041" },
     { name: "Froh / glücklich",     color: "#C0DD97", textColor: "#27500A" },
+    { name: "Zuversichtlich",       color: "#97C459", textColor: "#173404" },
     { name: "Aufgeregt",             color: "#FAC775", textColor: "#633806" },
   ];
   const CHILD_EMOTIONS = CHILD_EMOTIONS_CONFIG.map(e => e.name);
