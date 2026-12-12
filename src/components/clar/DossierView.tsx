@@ -786,11 +786,114 @@ function DetailView({ panel, onClose }: { panel: DetailPanel; onClose: () => voi
 
 // ─── DossierView ──────────────────────────────────────────────────────────────
 
+
+// ─── Periodenkurven: Wochenmittel als Linie, Tageswerte als blasse Punkte ────
+type CurveDay = { date: string; has: boolean; dose?: number } & Partial<Record<CurveKey, number>>;
+type CurveKey = "energy" | "mood" | "focus" | "distract" | "imp";
+type CurveWeek = { offset: number; from: string; to: string; days: CurveDay[] } & Partial<Record<CurveKey, number>>;
+
+const CURVES: { key: CurveKey; label: string; color: string; invert?: boolean }[] = [
+  { key: "focus",    label: "Fokus",        color: "#534AB7" },
+  { key: "mood",     label: "Stimmung",     color: "#1D9E75" },
+  { key: "energy",   label: "Energie",      color: "#BA7517" },
+  { key: "distract", label: "Ablenkung",    color: "#A32D2D", invert: true },
+  { key: "imp",      label: "Impulsivität", color: "#7A6C5D", invert: true },
+];
+
+function PeriodCurves({ weeks, medName, onPickWeek }: { weeks: CurveWeek[]; medName?: string; onPickWeek: (offset: number) => void }) {
+  const days = weeks.flatMap(w => w.days);
+  if (days.length < 2) return null;
+  const W = 600, H = 90, PAD = 8;
+  const today = localDateStr(new Date());
+  const lastIdx = Math.max(1, days.findIndex(d => d.date > today) === -1 ? days.length - 1 : days.findIndex(d => d.date > today) - 1);
+  const x = (i: number) => (i / lastIdx) * W;
+  const y = (v: number) => PAD + (1 - (v - 1) / 3) * (H - 2 * PAD);
+  // Dosiswechsel: Tage, an denen die eingenommene Dosis von der letzten bekannten abweicht
+  const changes: { i: number; from: number; to: number }[] = [];
+  let last: number | undefined;
+  days.forEach((d, i) => {
+    if (d.dose === undefined) return;
+    if (last !== undefined && d.dose !== last) changes.push({ i, from: last, to: d.dose });
+    last = d.dose;
+  });
+  // Unter 2 Wochen mit Daten: Linie aus Tageswerten statt Wochenmittel
+  const dailyMode = weeks.filter(w => CURVES.some(c => w[c.key] !== undefined)).length < 2;
+  const gapRects = days.map((d, i) => (!d.has && i <= lastIdx ? i : -1)).filter(i => i >= 0);
+  return (
+    <div style={{ marginBottom: "1.25rem" }}>
+      <p style={{ fontSize: 11, color: "var(--color-text-secondary)", fontWeight: 500, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 4 }}>
+        Verlauf <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>{dailyMode ? "— Linie = Tageswerte (Wochenmittel ab der 2. Woche)" : "— Linie = Wochenmittel, Punkte = Tage"}</span>
+      </p>
+      {changes.length > 0 && (
+        <p style={{ fontSize: 11, color: "var(--color-text-secondary)", marginBottom: 6 }}>
+          <span style={{ display: "inline-block", width: 10, borderTop: "2px dashed #378ADD", verticalAlign: "middle", marginRight: 4 }} />
+          Dosiswechsel{medName ? ` ${medName}` : ""}: {changes.map(c => `${new Date(days[c.i].date + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} ${c.from}→${c.to} mg`).join(" · ")}
+        </p>
+      )}
+      {CURVES.map(c => {
+        const dots = days.map((d, i) => (d[c.key] !== undefined && i <= lastIdx ? { i, v: d[c.key]! } : null)).filter(Boolean) as { i: number; v: number }[];
+        // Wochenpunkte in der Wochenmitte (Do); Lücke = Linienunterbruch
+        const segs: string[][] = [[]];
+        if (dailyMode) days.forEach((d, i) => {
+          if (i > lastIdx) return;
+          const v = d[c.key];
+          if (v === undefined) { if (segs[segs.length - 1].length) segs.push([]); return; }
+          segs[segs.length - 1].push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+        });
+        else weeks.forEach((w, wi) => {
+          const mid = Math.min(lastIdx, wi * 7 + 3);
+          const v = w[c.key];
+          if (v === undefined) { if (segs[segs.length - 1].length) segs.push([]); return; }
+          segs[segs.length - 1].push(`${x(mid).toFixed(1)},${y(v).toFixed(1)}`);
+        });
+        return (
+          <div key={c.key} style={{ marginBottom: 6 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "var(--color-text-secondary)" }}>
+              <span style={{ fontWeight: 500, color: c.color }}>{c.label}</span>
+              <span style={{ fontSize: 10 }}>{c.invert ? "tiefer = besser" : "höher = besser"}</span>
+            </div>
+            <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", background: "var(--color-background-secondary)", borderRadius: 6 }}>
+              {gapRects.map(i => (
+                <rect key={i} x={x(i) - W / lastIdx / 2} y={0} width={W / lastIdx} height={H} fill="#d9d6cc" opacity={0.35} />
+              ))}
+              {[2, 3].map(v => <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} stroke="#c9c6bd" strokeWidth={0.5} strokeDasharray="2 3" />)}
+              {changes.map(ch => <line key={ch.i} x1={x(ch.i)} x2={x(ch.i)} y1={0} y2={H} stroke="#378ADD" strokeWidth={1.5} strokeDasharray="4 3" />)}
+              {dots.map(d => <circle key={d.i} cx={x(d.i)} cy={y(d.v)} r={2} fill={c.color} opacity={0.28} />)}
+              {segs.filter(sg => sg.length > 1).map((sg, si) => (
+                <polyline key={si} points={sg.join(" ")} fill="none" stroke={c.color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              ))}
+              {segs.filter(sg => sg.length === 1).map((sg, si) => {
+                const [cx, cy] = sg[0].split(",").map(Number);
+                return <circle key={`s${si}`} cx={cx} cy={cy} r={3} fill={c.color} />;
+              })}
+              {weeks.map((w, wi) => (
+                <rect key={w.offset} x={x(wi * 7) - (W / lastIdx) / 2} y={0} width={(W / lastIdx) * 7} height={H} fill="transparent"
+                  style={{ cursor: "pointer" }} onClick={() => onPickWeek(w.offset)}><title>{`Woche ${w.from} öffnen`}</title></rect>
+              ))}
+            </svg>
+          </div>
+        );
+      })}
+      <p style={{ fontSize: 10, color: "var(--color-text-tertiary)", marginTop: 2 }}>
+        Skala 1–4 · graue Streifen = Tage ohne Eintrag · Kurve antippen öffnet die Woche
+      </p>
+    </div>
+  );
+}
+
 export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
   const [weekOffset, setWeekOffset]     = useState(0);
   const [observations, setObservations] = useState<any[]>([]);
   const [teacherReports, setTeacherReports] = useState<any[]>([]);
   const [detail, setDetail]             = useState<DetailPanel | null>(null);
+  // Zoomstufe: «week» ist Standard und unverändert; «period» zeigt Wochenmittel über die ganze Periode.
+  const [zoom, setZoom]                 = useState<"week" | "period">("week");
+  const HINT_KEY = "clar.hint.periodView.v1";
+  const [showHint, setShowHint] = useState(false);
+  useEffect(() => {
+    try { setShowHint(localStorage.getItem(HINT_KEY) !== "1"); } catch { /* kein Storage: Hinweis weglassen */ }
+  }, []);
+  const hideHint = () => { setShowHint(false); try { localStorage.setItem(HINT_KEY, "1"); } catch { /* ignore */ } };
   const period = settings?.periods?.find(p => p.id === settings?.activePeriodId) ?? settings?.periods?.[0];
 
   const days     = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
@@ -870,8 +973,164 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
       isTruthy(o?.answers?.home_rebound_observed ?? o?.home_rebound_observed)));
   const reboundCount  = reboundDays.filter(Boolean).length;
 
+  // ─── Periodenübersicht: eine Spalte pro Kalenderwoche ─────────────────────
+  const periodWeeks = useMemo(() => {
+    if (zoom !== "period") return [];
+    const empty = (l: DayLog | undefined) =>
+      !l || Object.values(l.slots ?? {}).every((s: any) => !s || Object.keys(s.answers ?? {}).length === 0);
+    const pick = (d: string) => {
+      const own = logs.find(l => l.date === d);
+      if (!empty(own)) return own;
+      if (teenLogGroups) {
+        for (const tl of teenLogGroups.values()) {
+          const t = tl.find(l => l.date === d);
+          if (!empty(t)) return t;
+        }
+      }
+      return own;
+    };
+    // Start: Periodenbeginn, sonst ältester Eintrag. Max. 52 Wochen.
+    const firstLog = logs.map(l => l.date).filter(Boolean).sort()[0];
+    const startStr = (period as any)?.startDate || firstLog || localDateStr(new Date());
+    const thisMon = new Date(getWeekDays(0)[0] + "T12:00:00");
+    const start = new Date(startStr + "T12:00:00");
+    const back = Math.min(51, Math.max(0, Math.floor((thisMon.getTime() - start.getTime()) / (7 * 86400000)) + (start < thisMon && start.getDay() !== 1 ? 1 : 0)));
+    const homeReb = (o: any) => isTruthy(o?.answers?.home_rebound_observed ?? o?.home_rebound_observed);
+    return Array.from({ length: back + 1 }, (_, i) => {
+      const offset = i - back;
+      const wd = getWeekDays(offset);
+      const wl = wd.map(pick);
+      const kw = (() => {
+        const d = new Date(wd[3] + "T12:00:00");
+        const jan4 = new Date(d.getFullYear(), 0, 4, 12);
+        return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
+      })();
+      return {
+        offset, kw, from: wd[0], to: wd[6],
+        energy: avg(wl.map(l => collectVal(l, "energy_level"))),
+        mood: avg(wl.map(moodScore)),
+        focus: avg(wl.map(l => collectVal(l, "focus"))),
+        distract: avg(wl.map(l => collectVal(l, "distractibility"))),
+        imp: avg(wl.map(l => collectVal(l, "impulsivity"))),
+        rebound: wl.filter((l, di) => isTruthy(collectAnswer(l, "rebound_today")) ||
+          observations.some((o: any) => o.date === wd[di] && homeReb(o))).length,
+        logged: wl.filter(l => !empty(l)).length,
+        days: wd.map((date, di) => {
+          const l = wl[di];
+          const med = period?.medications?.[0];
+          const sd = med ? (l?.slots as any)?.[med.intakeSlot ?? "morning"] : undefined;
+          const taken = med ? sd?.medsTaken?.[med.id] === true : false;
+          return {
+            date,
+            has: !empty(l),
+            energy: collectVal(l, "energy_level"),
+            mood: moodScore(l),
+            focus: collectVal(l, "focus"),
+            distract: collectVal(l, "distractibility"),
+            imp: collectVal(l, "impulsivity"),
+            dose: taken && med ? Number(sd?.medsDose?.[med.id] ?? med.mg) : undefined,
+          };
+        }),
+      };
+    });
+  }, [zoom, logs, teenLogGroups, period, observations]);
+
   const open = (title: string, type: DetailPanel["type"], extra?: Partial<Pick<DetailPanel, "medications" | "observerObs">>) =>
     setDetail({ title, days, dayLogs, type, ...extra });
+
+  if (zoom === "period") {
+    const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+    const th = { fontSize: 10, fontWeight: 500, color: "var(--color-text-secondary)", textAlign: "center" as const, padding: "3px 1px", minWidth: 30 };
+    const lbl = { textAlign: "left" as const, fontSize: 12, color: "var(--color-text-secondary)", fontWeight: 500, paddingRight: 6, whiteSpace: "nowrap" as const,
+      position: "sticky" as const, left: 0, background: "var(--color-background-primary, #fff)" };
+    const cell = (v: number | undefined, invert = false) => (
+      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 24, borderRadius: 4,
+        background: heatBg(v, invert), color: heatColor(v, invert), fontSize: 10, fontWeight: 500 }}>
+        {v === undefined ? "—" : v.toFixed(1)}
+      </div>
+    );
+    const rows: { label: string; key: "energy" | "mood" | "focus" | "distract" | "imp"; invert?: boolean }[] = [
+      { label: "Energie", key: "energy" }, { label: "Stimmung", key: "mood" }, { label: "Fokus", key: "focus" },
+      { label: "Ablenkung", key: "distract", invert: true }, { label: "Impulsivität", key: "imp", invert: true },
+    ];
+    const goWeek = (offset: number) => { setWeekOffset(offset); setZoom("week"); };
+    return (
+      <div style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--color-text-primary)", padding: "1rem 0" }}>
+      <p style={{ fontSize: 16, fontWeight: 500, marginBottom: 2 }}>{period?.name ?? "Beobachtungsperiode"}</p>
+      <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: "1.25rem" }}>
+        {period?.medications?.map(m => `${m.name} ${m.mg}mg ${m.duration === "long" ? "Retard" : "Kurz"}`).join(" · ") ?? "Kein Medikament"} · Dossier
+      </p>
+
+      {/* Zoomstufe */}
+      <div style={{ display: "inline-flex", border: "0.5px solid var(--color-border-secondary)", borderRadius: 8, overflow: "hidden", marginBottom: "1rem" }}>
+        {([["week", "Woche"], ["period", "Ganze Periode"]] as const).map(([k, lbl]) => (
+          <button key={k} onClick={() => setZoom(k)}
+            style={{ border: "none", padding: "5px 14px", fontSize: 13, cursor: "pointer",
+              background: zoom === k ? "var(--color-text-primary)" : "none",
+              color: zoom === k ? "var(--color-background-primary)" : "var(--color-text-primary)" }}>
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+        <PeriodCurves weeks={periodWeeks} medName={period?.medications?.[0]?.name} onPickWeek={goWeek} />
+
+        <p style={{ fontSize: 11, color: "var(--color-text-secondary)", fontWeight: 500, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 4 }}>
+          Wochenmittel <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>— Woche antippen für Details</span>
+        </p>
+        <p style={{ fontSize: 11, color: "var(--color-text-tertiary)", marginBottom: 8 }}>
+          {periodWeeks.length > 0 ? `${fmt(periodWeeks[0].from)} – ${fmt(periodWeeks[periodWeeks.length - 1].to)} · ${periodWeeks.length} Wochen` : ""}
+        </p>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={{ ...lbl, width: 90 }} />
+                {periodWeeks.map(w => (
+                  <th key={w.offset} style={{ ...th, cursor: "pointer" }} title={`${fmt(w.from)} – ${fmt(w.to)}`} onClick={() => goWeek(w.offset)}>
+                    KW{w.kw}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.key}>
+                  <td style={lbl}>{r.label}</td>
+                  {periodWeeks.map(w => (
+                    <td key={w.offset} style={{ textAlign: "center", padding: "2px 1px", cursor: "pointer" }} onClick={() => goWeek(w.offset)}>
+                      {cell(w[r.key], r.invert)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr>
+                <td style={lbl}>Rebound</td>
+                {periodWeeks.map(w => (
+                  <td key={w.offset} style={{ textAlign: "center", padding: "2px 1px", fontSize: 10, fontWeight: 500,
+                    color: w.rebound === 0 ? "var(--color-text-tertiary)" : w.rebound <= 2 ? "#854F0B" : "#A32D2D" }}>
+                    {w.rebound === 0 ? "—" : `${w.rebound}×`}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td style={lbl}>Erfasst</td>
+                {periodWeeks.map(w => (
+                  <td key={w.offset} style={{ textAlign: "center", padding: "2px 1px", fontSize: 10,
+                    color: w.logged >= 5 ? "var(--color-text-secondary)" : "#A32D2D" }}>
+                    {w.logged}/7
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style={{ fontSize: 11, color: "var(--color-text-tertiary)", marginTop: 8 }}>
+          Werte 1–4, Mittel der erfassten Tage. «Erfasst» rot = weniger als 5 Tage, Mittel dann vorsichtig lesen.
+        </p>
+      </div>
+    );
+  }
 
   const HmRow = ({ label, vals, invert = false, detailType }: {
     label: string; vals: (number|undefined)[]; invert?: boolean; detailType?: DetailPanel["type"];
@@ -901,6 +1160,32 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
       <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: "1.25rem" }}>
         {period?.medications?.map(m => `${m.name} ${m.mg}mg ${m.duration === "long" ? "Retard" : "Kurz"}`).join(" · ") ?? "Kein Medikament"} · Dossier
       </p>
+
+      {/* Zoomstufe */}
+      <div style={{ display: "inline-flex", border: "0.5px solid var(--color-border-secondary)", borderRadius: 8, overflow: "hidden", marginBottom: "1rem" }}>
+        {([["week", "Woche"], ["period", "Ganze Periode"]] as const).map(([k, lbl]) => (
+          <button key={k} onClick={() => setZoom(k)}
+            style={{ border: "none", padding: "5px 14px", fontSize: 13, cursor: "pointer",
+              background: zoom === k ? "var(--color-text-primary)" : "none",
+              color: zoom === k ? "var(--color-background-primary)" : "var(--color-text-primary)" }}>
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+      {showHint && (
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "#E1F5EE", color: "#085041", borderRadius: 8, padding: "8px 12px", marginBottom: "1rem", fontSize: 13 }}>
+          <span style={{ flex: 1 }}>
+            <strong>Neu: Ganze Periode.</strong> Zeigt alle Wochen auf einen Blick, praktisch fürs Arztgespräch.{" "}
+            <button onClick={() => { setZoom("period"); hideHint(); }}
+              style={{ background: "none", border: "none", padding: 0, color: "#085041", textDecoration: "underline", cursor: "pointer", fontSize: 13 }}>
+              Ansehen
+            </button>
+          </span>
+          <button onClick={hideHint} aria-label="Hinweis schliessen"
+            style={{ background: "none", border: "none", padding: 0, color: "#085041", cursor: "pointer", fontSize: 16, lineHeight: 1 }}>×</button>
+        </div>
+      )}
 
       {/* Week navigation */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem" }}>
