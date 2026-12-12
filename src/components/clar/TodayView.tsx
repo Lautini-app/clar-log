@@ -10,6 +10,8 @@ import {
 
 import { CheckinFlow } from "./CheckinFlow";
 import { SectionCard } from "./SectionCard";
+import { useLocalReminderAvailable } from "./useLocalReminderAvailable";
+import { sendTestReminder } from "@/lib/local-reminders";
 import { hasObservationToday, submitObserverObservation } from "@/lib/clar-observers";
 import type {
   DayLog,
@@ -58,6 +60,7 @@ export function MedicationEditor({
   medications: Medication[];
   onChange: (next: Medication[]) => void;
 }) {
+  const reminders = useLocalReminderAvailable();
   const update = (id: string, patch: Partial<Medication>) =>
     onChange(medications.map((med) => (med.id === id ? { ...med, ...patch } : med)));
 
@@ -153,14 +156,27 @@ export function MedicationEditor({
             <div className="rounded-xl border border-border bg-card p-3">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">Erinnerungen</p>
               <div className="flex flex-col gap-2">
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={med.remindPush ?? false} onChange={(e) => update(med.id, { remindPush: e.target.checked })} className="rounded" />
-                  Push-Benachrichtigung
-                </label>
+                {reminders.available && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={med.remindPush ?? false} onChange={(e) => update(med.id, { remindPush: e.target.checked })} className="rounded" />
+                    Erinnerung aufs iPhone
+                  </label>
+                )}
                 <label className="flex items-center gap-2 text-sm">
                   <input type="checkbox" checked={med.remindCalendar ?? false} onChange={(e) => update(med.id, { remindCalendar: e.target.checked })} className="rounded" />
                   Kalender-Eintrag erstellen
                 </label>
+                {!reminders.available && (
+                  <p className="text-xs text-muted-foreground">Erinnerungen aufs iPhone folgen bald. Bis dann: Kalender-Abo in den Einstellungen.</p>
+                )}
+                {reminders.available && !reminders.inApp && med.remindPush && (
+                  <p className="text-xs text-muted-foreground">Erinnerungen kommen nur in der clar-App auf dem iPhone.</p>
+                )}
+                {reminders.available && reminders.inApp && med.remindPush && (
+                  <button type="button" onClick={() => sendTestReminder(60)} className="self-start rounded-full bg-secondary px-3 py-1 text-xs font-medium">
+                    Test: Erinnerung in 1 Minute
+                  </button>
+                )}
               </div>
             </div>
           </div>
