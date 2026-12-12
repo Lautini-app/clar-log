@@ -816,11 +816,13 @@ function PeriodCurves({ weeks, medName, onPickWeek }: { weeks: CurveWeek[]; medN
     if (last !== undefined && d.dose !== last) changes.push({ i, from: last, to: d.dose });
     last = d.dose;
   });
+  // Unter 2 Wochen mit Daten: Linie aus Tageswerten statt Wochenmittel
+  const dailyMode = weeks.filter(w => CURVES.some(c => w[c.key] !== undefined)).length < 2;
   const gapRects = days.map((d, i) => (!d.has && i <= lastIdx ? i : -1)).filter(i => i >= 0);
   return (
     <div style={{ marginBottom: "1.25rem" }}>
       <p style={{ fontSize: 11, color: "var(--color-text-secondary)", fontWeight: 500, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 4 }}>
-        Verlauf <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>— Linie = Wochenmittel, Punkte = Tage</span>
+        Verlauf <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>{dailyMode ? "— Linie = Tageswerte (Wochenmittel ab der 2. Woche)" : "— Linie = Wochenmittel, Punkte = Tage"}</span>
       </p>
       {changes.length > 0 && (
         <p style={{ fontSize: 11, color: "var(--color-text-secondary)", marginBottom: 6 }}>
@@ -832,7 +834,13 @@ function PeriodCurves({ weeks, medName, onPickWeek }: { weeks: CurveWeek[]; medN
         const dots = days.map((d, i) => (d[c.key] !== undefined && i <= lastIdx ? { i, v: d[c.key]! } : null)).filter(Boolean) as { i: number; v: number }[];
         // Wochenpunkte in der Wochenmitte (Do); Lücke = Linienunterbruch
         const segs: string[][] = [[]];
-        weeks.forEach((w, wi) => {
+        if (dailyMode) days.forEach((d, i) => {
+          if (i > lastIdx) return;
+          const v = d[c.key];
+          if (v === undefined) { if (segs[segs.length - 1].length) segs.push([]); return; }
+          segs[segs.length - 1].push(`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
+        });
+        else weeks.forEach((w, wi) => {
           const mid = Math.min(lastIdx, wi * 7 + 3);
           const v = w[c.key];
           if (v === undefined) { if (segs[segs.length - 1].length) segs.push([]); return; }
