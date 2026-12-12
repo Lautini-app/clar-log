@@ -82,6 +82,31 @@ function moodScore(log: DayLog | undefined): number | undefined {
   return Math.round(scored.reduce((a, b) => a + b, 0) / scored.length * 10) / 10;
 }
 
+// ─── Tageszeiten: jeder Check-in zählt, nicht nur der erste gefundene ─────────
+const SLOTS = ["morning", "midday", "evening"] as const;
+type SlotName = typeof SLOTS[number];
+
+function slotMood(log: DayLog | undefined, s: SlotName): number | undefined {
+  const v = slotAnswer(log, "emotions", s);
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    const entries = Object.entries(v as Record<string, number>);
+    if (!entries.length) return undefined;
+    const scored = entries.map(([k, n]) => EMOTIONS_NEG.has(k) ? 5 - n : n);
+    return scored.reduce((a, b) => a + b, 0) / scored.length;
+  }
+  return slotVal(log, "base_mood", s);
+}
+
+/** Wert einer Kennzahl zu einer Tageszeit (Stimmung aus Gefühlen berechnet). */
+function slotMetric(log: DayLog | undefined, id: string, s: SlotName): number | undefined {
+  return id === "mood" ? slotMood(log, s) : slotVal(log, id, s);
+}
+
+/** Tagesmittel über Morgen, Mittag und Abend (nur erfasste Tageszeiten). */
+function dayMean(log: DayLog | undefined, id: string): number | undefined {
+  return avg(SLOTS.map(s => slotMetric(log, id, s)));
+}
+
 function heatBg(val: number | undefined, invert = false) {
   if (val === undefined) return "var(--color-background-secondary)";
   if (invert) return val >= 3.5 ? "#FCEBEB" : val >= 2.5 ? "#FAEEDA" : "#E1F5EE";
@@ -788,8 +813,8 @@ function DetailView({ panel, onClose }: { panel: DetailPanel; onClose: () => voi
 
 
 // ─── Periodenkurven: Wochenmittel als Linie, Tageswerte als blasse Punkte ────
-type CurveDay = { date: string; has: boolean; dose?: number } & Partial<Record<CurveKey, number>>;
-type CurveKey = "energy" | "mood" | "focus" | "distract" | "imp";
+type CurveDay = { date: string; has: boolean; dose?: number; log?: DayLog } & Partial<Record<CurveKey, number>>;
+type CurveKey = "energy" | "mood" | "focus" | "distract" | "imp" | "drive";
 type CurveWeek = { offset: number; from: string; to: string; days: CurveDay[] } & Partial<Record<CurveKey, number>>;
 
 const CURVES: { key: CurveKey; label: string; color: string; invert?: boolean }[] = [
@@ -798,9 +823,74 @@ const CURVES: { key: CurveKey; label: string; color: string; invert?: boolean }[
   { key: "energy",   label: "Energie",      color: "#BA7517" },
   { key: "distract", label: "Ablenkung",    color: "#A32D2D", invert: true },
   { key: "imp",      label: "Impulsivität", color: "#7A6C5D", invert: true },
+  { key: "drive",    label: "Antrieb / Motivation", color: "#2F7FA8" },
 ];
+// Kennzahl → Item-ID im Check-in («mood» wird aus den Gefühlen berechnet)
+const CURVE_ITEM: Record<CurveKey, string> = {
+  energy: "energy_level", mood: "mood", focus: "focus", distract: "distractibility", imp: "impulsivity", drive: "drive",
+};
 
-function PeriodCurves({ weeks, medName, onPickWeek }: { weeks: CurveWeek[]; medName?: string; onPickWeek: (offset: number) => void }) {
+// ─── Tageszeiten-Tabelle: Mittel je Morgen/Mittag/Abend, getrennt nach Dosis ──
+type SlotPhase = { label: string; vals: Partial<Record<CurveKey, Partial<Record<SlotName, number>>>> };
+
+function SlotTable({ phases, keys }: { phases: SlotPhase[]; keys: CurveKey[] }) {
+  const rows = CURVES.filter(c => keys.includes(c.key) &&
+    // nur Kennzahlen, die zu mindestens zwei Tageszeiten erfasst werden
+    phases.some(ph => SLOTS.filter(s => ph.vals[c.key]?.[s] !== undefined).length >= 2));
+  if (!rows.length) return null;
+  const SHORT: Record<SlotName, string> = { morning: "Morgen", midday: "Mittag", evening: "Abend" };
+  const th = { fontSize: 9, fontWeight: 500, color: "var(--color-text-secondary)", textAlign: "center" as const, padding: "2px 1px", minWidth: 36 };
+  return (
+    <div style={{ marginBottom: "1.25rem" }}>
+      <p style={{ fontSize: 11, color: "var(--color-text-secondary)", fontWeight: 500, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 4 }}>
+        Tageszeiten <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>— Mittel {phases.length > 1 ? "je Dosis" : "der ganzen Periode"}</span>
+      </p>
+      <div style={{ overflowX: "auto" }}>
+        <table style={{ borderCollapse: "collapse" }}>
+          <thead>
+            {phases.length > 1 && (
+              <tr>
+                <th />
+                {phases.map((ph, pi) => (
+                  <th key={pi} colSpan={3} style={{ ...th, borderLeft: pi ? "1px solid var(--color-border-secondary, #ddd)" : undefined }}>{ph.label}</th>
+                ))}
+              </tr>
+            )}
+            <tr>
+              <th style={{ width: 90 }} />
+              {phases.map((_, pi) => SLOTS.map((s, si) => (
+                <th key={`${pi}${s}`} style={{ ...th, borderLeft: pi && !si ? "1px solid var(--color-border-secondary, #ddd)" : undefined }}>{SHORT[s]}</th>
+              )))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(c => (
+              <tr key={c.key}>
+                <td style={{ textAlign: "left", fontSize: 12, color: "var(--color-text-secondary)", fontWeight: 500, paddingRight: 6, whiteSpace: "nowrap" }}>{c.label}</td>
+                {phases.map((ph, pi) => SLOTS.map((s, si) => {
+                  const v = ph.vals[c.key]?.[s];
+                  return (
+                    <td key={`${pi}${s}`} style={{ textAlign: "center", padding: "2px 1px", borderLeft: pi && !si ? "1px solid var(--color-border-secondary, #ddd)" : undefined }}>
+                      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 22, borderRadius: 4,
+                        background: heatBg(v, c.invert), color: heatColor(v, c.invert), fontSize: 10, fontWeight: 500 }}>
+                        {v === undefined ? "—" : v.toFixed(1)}
+                      </div>
+                    </td>
+                  );
+                }))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p style={{ fontSize: 10, color: "var(--color-text-tertiary)", marginTop: 4 }}>
+        Mittel aller Check-ins je Tageszeit. Ein schlechterer Abendwert kann auf einen Rebound hinweisen.
+      </p>
+    </div>
+  );
+}
+
+function PeriodCurves({ weeks, medName, onPickWeek, keys }: { weeks: CurveWeek[]; medName?: string; onPickWeek: (offset: number) => void; keys: CurveKey[] }) {
   const days = weeks.flatMap(w => w.days);
   if (days.length < 2) return null;
   const W = 600, H = 90, PAD = 8;
@@ -817,12 +907,13 @@ function PeriodCurves({ weeks, medName, onPickWeek }: { weeks: CurveWeek[]; medN
     last = d.dose;
   });
   // Unter 2 Wochen mit Daten: Linie aus Tageswerten statt Wochenmittel
-  const dailyMode = weeks.filter(w => CURVES.some(c => w[c.key] !== undefined)).length < 2;
+  const curves = CURVES.filter(c => keys.includes(c.key));
+  const dailyMode = weeks.filter(w => curves.some(c => w[c.key] !== undefined)).length < 2;
   const gapRects = days.map((d, i) => (!d.has && i <= lastIdx ? i : -1)).filter(i => i >= 0);
   return (
     <div style={{ marginBottom: "1.25rem" }}>
       <p style={{ fontSize: 11, color: "var(--color-text-secondary)", fontWeight: 500, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 4 }}>
-        Verlauf <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>{dailyMode ? "— Linie = Tageswerte (Wochenmittel ab der 2. Woche)" : "— Linie = Wochenmittel, Punkte = Tage"}</span>
+        Verlauf <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>{dailyMode ? "— Linie = Tagesmittel (Wochenmittel ab der 2. Woche)" : "— Linie = Wochenmittel, Punkte = Tage"} · Tag = Mittel aus Morgen, Mittag, Abend</span>
       </p>
       {changes.length > 0 && (
         <p style={{ fontSize: 11, color: "var(--color-text-secondary)", marginBottom: 6 }}>
@@ -830,7 +921,7 @@ function PeriodCurves({ weeks, medName, onPickWeek }: { weeks: CurveWeek[]; medN
           Dosiswechsel{medName ? ` ${medName}` : ""}: {changes.map(c => `${new Date(days[c.i].date + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} ${c.from}→${c.to} mg`).join(" · ")}
         </p>
       )}
-      {CURVES.map(c => {
+      {curves.map(c => {
         const dots = days.map((d, i) => (d[c.key] !== undefined && i <= lastIdx ? { i, v: d[c.key]! } : null)).filter(Boolean) as { i: number; v: number }[];
         // Wochenpunkte in der Wochenmitte (Do); Lücke = Linienunterbruch
         const segs: string[][] = [[]];
@@ -966,6 +1057,7 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
   const hyperfocusVals = dayLogs.map(l => collectVal(l, "hyperfocus"));
   const energyVals    = dayLogs.map(l => collectVal(l, "energy_level"));
   const sleepVals     = dayLogs.map(l => collectVal(l, "sleep_duration"));
+  const driveVals     = dayLogs.map(l => collectVal(l, "drive"));
   // Rebound zählt auch, wenn der andere Elternteil ihn im Beobachter-Formular meldet.
   const reboundDays   = dayLogs.map((l, i) =>
     isTruthy(collectAnswer(l, "rebound_today")) ||
@@ -1007,11 +1099,12 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
       })();
       return {
         offset, kw, from: wd[0], to: wd[6],
-        energy: avg(wl.map(l => collectVal(l, "energy_level"))),
-        mood: avg(wl.map(moodScore)),
-        focus: avg(wl.map(l => collectVal(l, "focus"))),
-        distract: avg(wl.map(l => collectVal(l, "distractibility"))),
-        imp: avg(wl.map(l => collectVal(l, "impulsivity"))),
+        energy: avg(wl.map(l => dayMean(l, "energy_level"))),
+        mood: avg(wl.map(l => dayMean(l, "mood"))),
+        focus: avg(wl.map(l => dayMean(l, "focus"))),
+        distract: avg(wl.map(l => dayMean(l, "distractibility"))),
+        imp: avg(wl.map(l => dayMean(l, "impulsivity"))),
+        drive: avg(wl.map(l => dayMean(l, "drive"))),
         rebound: wl.filter((l, di) => isTruthy(collectAnswer(l, "rebound_today")) ||
           observations.some((o: any) => o.date === wd[di] && homeReb(o))).length,
         logged: wl.filter(l => !empty(l)).length,
@@ -1023,17 +1116,47 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
           return {
             date,
             has: !empty(l),
-            energy: collectVal(l, "energy_level"),
-            mood: moodScore(l),
-            focus: collectVal(l, "focus"),
-            distract: collectVal(l, "distractibility"),
-            imp: collectVal(l, "impulsivity"),
+            log: l,
+            energy: dayMean(l, "energy_level"),
+            mood: dayMean(l, "mood"),
+            focus: dayMean(l, "focus"),
+            distract: dayMean(l, "distractibility"),
+            imp: dayMean(l, "impulsivity"),
+            drive: dayMean(l, "drive"),
             dose: taken && med ? Number(sd?.medsDose?.[med.id] ?? med.mg) : undefined,
           };
         }),
       };
     });
   }, [zoom, logs, teenLogGroups, period, observations]);
+
+  // Antrieb/Motivation: beim Profil «Kind (Eltern)» nicht abgefragt, sonst nur zeigen, wenn erfasst.
+  const showDrive = period?.profile !== "child_parent";
+  const curveKeys = useMemo<CurveKey[]>(() => {
+    const all = periodWeeks.flatMap(w => w.days);
+    return CURVES.map(c => c.key).filter(k => k !== "drive" || (showDrive && all.some(d => d.drive !== undefined)));
+  }, [periodWeeks, showDrive]);
+
+  // Tageszeiten je Dosisphase (Phase = gleiche eingenommene Dosis; über 3 Phasen: ganze Periode)
+  const slotPhases = useMemo<SlotPhase[]>(() => {
+    const today = localDateStr(new Date());
+    const all = periodWeeks.flatMap(w => w.days).filter(d => d.date <= today && d.has);
+    const groups: { dose?: number; days: CurveDay[] }[] = [];
+    let cur: number | undefined;
+    all.forEach(d => {
+      if (d.dose !== undefined) cur = d.dose;
+      const g = groups[groups.length - 1];
+      if (!g || (cur !== undefined && g.dose !== undefined && g.dose !== cur)) groups.push({ dose: cur, days: [d] });
+      else { if (g.dose === undefined) g.dose = cur; g.days.push(d); }
+    });
+    const phases = groups.length > 1 && groups.length <= 3 ? groups : [{ dose: undefined, days: all }];
+    const fmtD = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+    return phases.map(g => ({
+      label: g.dose !== undefined ? `${g.dose} mg · ab ${fmtD(g.days[0].date)}` : "Ganze Periode",
+      vals: Object.fromEntries(curveKeys.map(k => [k, Object.fromEntries(
+        SLOTS.map(s => [s, avg(g.days.map(d => slotMetric(d.log, CURVE_ITEM[k], s)))]))])),
+    }));
+  }, [periodWeeks, curveKeys]);
 
   const open = (title: string, type: DetailPanel["type"], extra?: Partial<Pick<DetailPanel, "medications" | "observerObs">>) =>
     setDetail({ title, days, dayLogs, type, ...extra });
@@ -1049,10 +1172,11 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
         {v === undefined ? "—" : v.toFixed(1)}
       </div>
     );
-    const rows: { label: string; key: "energy" | "mood" | "focus" | "distract" | "imp"; invert?: boolean }[] = [
+    const rows = ([
       { label: "Energie", key: "energy" }, { label: "Stimmung", key: "mood" }, { label: "Fokus", key: "focus" },
       { label: "Ablenkung", key: "distract", invert: true }, { label: "Impulsivität", key: "imp", invert: true },
-    ];
+      { label: "Antrieb", key: "drive" },
+    ] as { label: string; key: CurveKey; invert?: boolean }[]).filter(r => curveKeys.includes(r.key));
     const goWeek = (offset: number) => { setWeekOffset(offset); setZoom("week"); };
     return (
       <div style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--color-text-primary)", padding: "1rem 0" }}>
@@ -1073,7 +1197,9 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
         ))}
       </div>
 
-        <PeriodCurves weeks={periodWeeks} medName={period?.medications?.[0]?.name} onPickWeek={goWeek} />
+        <PeriodCurves weeks={periodWeeks} medName={period?.medications?.[0]?.name} onPickWeek={goWeek} keys={curveKeys} />
+
+        <SlotTable phases={slotPhases} keys={curveKeys} />
 
         <p style={{ fontSize: 11, color: "var(--color-text-secondary)", fontWeight: 500, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 4 }}>
           Wochenmittel <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>— Woche antippen für Details</span>
@@ -1235,6 +1361,9 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
             <HmRow label="Fokus"       vals={focusVals}     detailType="focus_detail" />
             <HmRow label="Ablenkung"   vals={distractVals}  invert detailType="distract_detail" />
             <HmRow label="Impulsivität" vals={impVals}      invert detailType="focus_detail" />
+            {period?.profile !== "child_parent" && driveVals.some(v => v !== undefined) && (
+              <HmRow label="Antrieb"   vals={driveVals} />
+            )}
 
             {/* Hyperfokus row — klickbar */}
             <tr
