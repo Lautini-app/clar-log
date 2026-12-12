@@ -791,6 +791,14 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
   const [observations, setObservations] = useState<any[]>([]);
   const [teacherReports, setTeacherReports] = useState<any[]>([]);
   const [detail, setDetail]             = useState<DetailPanel | null>(null);
+  // Zoomstufe: «week» ist Standard und unverändert; «period» zeigt Wochenmittel über die ganze Periode.
+  const [zoom, setZoom]                 = useState<"week" | "period">("week");
+  const HINT_KEY = "clar.hint.periodView.v1";
+  const [showHint, setShowHint] = useState(false);
+  useEffect(() => {
+    try { setShowHint(localStorage.getItem(HINT_KEY) !== "1"); } catch { /* kein Storage: Hinweis weglassen */ }
+  }, []);
+  const hideHint = () => { setShowHint(false); try { localStorage.setItem(HINT_KEY, "1"); } catch { /* ignore */ } };
   const period = settings?.periods?.find(p => p.id === settings?.activePeriodId) ?? settings?.periods?.[0];
 
   const days     = useMemo(() => getWeekDays(weekOffset), [weekOffset]);
@@ -870,8 +878,146 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
       isTruthy(o?.answers?.home_rebound_observed ?? o?.home_rebound_observed)));
   const reboundCount  = reboundDays.filter(Boolean).length;
 
+  // ─── Periodenübersicht: eine Spalte pro Kalenderwoche ─────────────────────
+  const periodWeeks = useMemo(() => {
+    if (zoom !== "period") return [];
+    const empty = (l: DayLog | undefined) =>
+      !l || Object.values(l.slots ?? {}).every((s: any) => !s || Object.keys(s.answers ?? {}).length === 0);
+    const pick = (d: string) => {
+      const own = logs.find(l => l.date === d);
+      if (!empty(own)) return own;
+      if (teenLogGroups) {
+        for (const tl of teenLogGroups.values()) {
+          const t = tl.find(l => l.date === d);
+          if (!empty(t)) return t;
+        }
+      }
+      return own;
+    };
+    // Start: Periodenbeginn, sonst ältester Eintrag. Max. 52 Wochen.
+    const firstLog = logs.map(l => l.date).filter(Boolean).sort()[0];
+    const startStr = (period as any)?.startDate || firstLog || localDateStr(new Date());
+    const thisMon = new Date(getWeekDays(0)[0] + "T12:00:00");
+    const start = new Date(startStr + "T12:00:00");
+    const back = Math.min(51, Math.max(0, Math.floor((thisMon.getTime() - start.getTime()) / (7 * 86400000)) + (start < thisMon && start.getDay() !== 1 ? 1 : 0)));
+    const homeReb = (o: any) => isTruthy(o?.answers?.home_rebound_observed ?? o?.home_rebound_observed);
+    return Array.from({ length: back + 1 }, (_, i) => {
+      const offset = i - back;
+      const wd = getWeekDays(offset);
+      const wl = wd.map(pick);
+      const kw = (() => {
+        const d = new Date(wd[3] + "T12:00:00");
+        const jan4 = new Date(d.getFullYear(), 0, 4, 12);
+        return 1 + Math.round(((d.getTime() - jan4.getTime()) / 86400000 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
+      })();
+      return {
+        offset, kw, from: wd[0], to: wd[6],
+        energy: avg(wl.map(l => collectVal(l, "energy_level"))),
+        mood: avg(wl.map(moodScore)),
+        focus: avg(wl.map(l => collectVal(l, "focus"))),
+        distract: avg(wl.map(l => collectVal(l, "distractibility"))),
+        imp: avg(wl.map(l => collectVal(l, "impulsivity"))),
+        rebound: wl.filter((l, di) => isTruthy(collectAnswer(l, "rebound_today")) ||
+          observations.some((o: any) => o.date === wd[di] && homeReb(o))).length,
+        logged: wl.filter(l => !empty(l)).length,
+      };
+    });
+  }, [zoom, logs, teenLogGroups, period, observations]);
+
   const open = (title: string, type: DetailPanel["type"], extra?: Partial<Pick<DetailPanel, "medications" | "observerObs">>) =>
     setDetail({ title, days, dayLogs, type, ...extra });
+
+  if (zoom === "period") {
+    const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+    const th = { fontSize: 10, fontWeight: 500, color: "var(--color-text-secondary)", textAlign: "center" as const, padding: "3px 1px", minWidth: 30 };
+    const lbl = { textAlign: "left" as const, fontSize: 12, color: "var(--color-text-secondary)", fontWeight: 500, paddingRight: 6, whiteSpace: "nowrap" as const,
+      position: "sticky" as const, left: 0, background: "var(--color-background-primary, #fff)" };
+    const cell = (v: number | undefined, invert = false) => (
+      <div style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 28, height: 24, borderRadius: 4,
+        background: heatBg(v, invert), color: heatColor(v, invert), fontSize: 10, fontWeight: 500 }}>
+        {v === undefined ? "—" : v.toFixed(1)}
+      </div>
+    );
+    const rows: { label: string; key: "energy" | "mood" | "focus" | "distract" | "imp"; invert?: boolean }[] = [
+      { label: "Energie", key: "energy" }, { label: "Stimmung", key: "mood" }, { label: "Fokus", key: "focus" },
+      { label: "Ablenkung", key: "distract", invert: true }, { label: "Impulsivität", key: "imp", invert: true },
+    ];
+    const goWeek = (offset: number) => { setWeekOffset(offset); setZoom("week"); };
+    return (
+      <div style={{ fontFamily: "var(--font-sans)", fontSize: 14, color: "var(--color-text-primary)", padding: "1rem 0" }}>
+      <p style={{ fontSize: 16, fontWeight: 500, marginBottom: 2 }}>{period?.name ?? "Beobachtungsperiode"}</p>
+      <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: "1.25rem" }}>
+        {period?.medications?.map(m => `${m.name} ${m.mg}mg ${m.duration === "long" ? "Retard" : "Kurz"}`).join(" · ") ?? "Kein Medikament"} · Dossier
+      </p>
+
+      {/* Zoomstufe */}
+      <div style={{ display: "inline-flex", border: "0.5px solid var(--color-border-secondary)", borderRadius: 8, overflow: "hidden", marginBottom: "1rem" }}>
+        {([["week", "Woche"], ["period", "Ganze Periode"]] as const).map(([k, lbl]) => (
+          <button key={k} onClick={() => setZoom(k)}
+            style={{ border: "none", padding: "5px 14px", fontSize: 13, cursor: "pointer",
+              background: zoom === k ? "var(--color-text-primary)" : "none",
+              color: zoom === k ? "var(--color-background-primary)" : "var(--color-text-primary)" }}>
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+        <p style={{ fontSize: 11, color: "var(--color-text-secondary)", fontWeight: 500, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 4 }}>
+          Wochenmittel <span style={{ fontSize: 10, fontWeight: 400, textTransform: "none" }}>— Woche antippen für Details</span>
+        </p>
+        <p style={{ fontSize: 11, color: "var(--color-text-tertiary)", marginBottom: 8 }}>
+          {periodWeeks.length > 0 ? `${fmt(periodWeeks[0].from)} – ${fmt(periodWeeks[periodWeeks.length - 1].to)} · ${periodWeeks.length} Wochen` : ""}
+        </p>
+        <div style={{ overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse" }}>
+            <thead>
+              <tr>
+                <th style={{ ...lbl, width: 90 }} />
+                {periodWeeks.map(w => (
+                  <th key={w.offset} style={{ ...th, cursor: "pointer" }} title={`${fmt(w.from)} – ${fmt(w.to)}`} onClick={() => goWeek(w.offset)}>
+                    KW{w.kw}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(r => (
+                <tr key={r.key}>
+                  <td style={lbl}>{r.label}</td>
+                  {periodWeeks.map(w => (
+                    <td key={w.offset} style={{ textAlign: "center", padding: "2px 1px", cursor: "pointer" }} onClick={() => goWeek(w.offset)}>
+                      {cell(w[r.key], r.invert)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr>
+                <td style={lbl}>Rebound</td>
+                {periodWeeks.map(w => (
+                  <td key={w.offset} style={{ textAlign: "center", padding: "2px 1px", fontSize: 10, fontWeight: 500,
+                    color: w.rebound === 0 ? "var(--color-text-tertiary)" : w.rebound <= 2 ? "#854F0B" : "#A32D2D" }}>
+                    {w.rebound === 0 ? "—" : `${w.rebound}×`}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td style={lbl}>Erfasst</td>
+                {periodWeeks.map(w => (
+                  <td key={w.offset} style={{ textAlign: "center", padding: "2px 1px", fontSize: 10,
+                    color: w.logged >= 5 ? "var(--color-text-secondary)" : "#A32D2D" }}>
+                    {w.logged}/7
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style={{ fontSize: 11, color: "var(--color-text-tertiary)", marginTop: 8 }}>
+          Werte 1–4, Mittel der erfassten Tage. «Erfasst» rot = weniger als 5 Tage, Mittel dann vorsichtig lesen.
+        </p>
+      </div>
+    );
+  }
 
   const HmRow = ({ label, vals, invert = false, detailType }: {
     label: string; vals: (number|undefined)[]; invert?: boolean; detailType?: DetailPanel["type"];
@@ -901,6 +1047,32 @@ export function DossierView({ settings, logs, ownerId, teenLogGroups }: Props) {
       <p style={{ fontSize: 13, color: "var(--color-text-secondary)", marginBottom: "1.25rem" }}>
         {period?.medications?.map(m => `${m.name} ${m.mg}mg ${m.duration === "long" ? "Retard" : "Kurz"}`).join(" · ") ?? "Kein Medikament"} · Dossier
       </p>
+
+      {/* Zoomstufe */}
+      <div style={{ display: "inline-flex", border: "0.5px solid var(--color-border-secondary)", borderRadius: 8, overflow: "hidden", marginBottom: "1rem" }}>
+        {([["week", "Woche"], ["period", "Ganze Periode"]] as const).map(([k, lbl]) => (
+          <button key={k} onClick={() => setZoom(k)}
+            style={{ border: "none", padding: "5px 14px", fontSize: 13, cursor: "pointer",
+              background: zoom === k ? "var(--color-text-primary)" : "none",
+              color: zoom === k ? "var(--color-background-primary)" : "var(--color-text-primary)" }}>
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+      {showHint && (
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "#E1F5EE", color: "#085041", borderRadius: 8, padding: "8px 12px", marginBottom: "1rem", fontSize: 13 }}>
+          <span style={{ flex: 1 }}>
+            <strong>Neu: Ganze Periode.</strong> Zeigt alle Wochen auf einen Blick, praktisch fürs Arztgespräch.{" "}
+            <button onClick={() => { setZoom("period"); hideHint(); }}
+              style={{ background: "none", border: "none", padding: 0, color: "#085041", textDecoration: "underline", cursor: "pointer", fontSize: 13 }}>
+              Ansehen
+            </button>
+          </span>
+          <button onClick={hideHint} aria-label="Hinweis schliessen"
+            style={{ background: "none", border: "none", padding: 0, color: "#085041", cursor: "pointer", fontSize: 16, lineHeight: 1 }}>×</button>
+        </div>
+      )}
 
       {/* Week navigation */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "1.25rem" }}>
