@@ -717,6 +717,10 @@ function normalizeStore(raw: Partial<Store> | undefined): Store {
   return { logs, settings };
 }
 
+export function loadStoreSnapshot(): Store {
+  return load();
+}
+
 function load(): Store {
   if (typeof window === "undefined") return { logs: {}, settings: defaultSettings };
   try {

@@ -24,6 +24,7 @@ import {
 import { isClosedBetaAllowed } from "@/lib/closed-beta";
 import { getEmailConsent } from "@/lib/email-consent";
 import { EmailConsentModal } from "@/components/clar/EmailConsentModal";
+import { LocalReminderScheduler } from "@/components/clar/LocalReminderScheduler";
 
 function LoadingScreen() {
   return (
@@ -286,6 +287,7 @@ function AuthenticatedLayout() {
         <div className="clar-brand-header"><ClarBrand app="log" /></div>
 
         <main className="mt-3">
+          <LocalReminderScheduler email={userEmail} trigger={pathname} />
           <Outlet />
         </main>
       </div>
