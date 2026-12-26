@@ -43,6 +43,7 @@ export async function loadFromSupabase(userId: string): Promise<RemoteStore> {
         effectivePeriods.length > 0
           ? {
               ...defaultSettings,
+              kalenderToken: settingsData?.kalenderToken,
               periods: effectivePeriods,
               activePeriodId: savedActivePeriodId
                 ?? effectivePeriods.find((p: Record<string,unknown>) => p.active !== false)?.id,

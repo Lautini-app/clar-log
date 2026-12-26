@@ -134,7 +134,8 @@ export default async function handler(req: any, res: any) {
   res.status(200).json({
     ownerId,
     periodId: link.period_id ?? null,
-    settings: settingsRes.data?.data ?? null,
+    // Der Kalender-Schlüssel gehört nur dem Konto, nicht ins Dossier.
+    settings: settingsRes.data?.data ? { ...settingsRes.data.data, kalenderToken: undefined } : null,
     logs,
     teenLogs,
     observations,

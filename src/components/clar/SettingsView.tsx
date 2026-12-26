@@ -2,7 +2,7 @@ import { MedicationEditor } from "@/components/clar/TodayView";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
-import { Copy, Download, Loader2, Plus, Share2, Trash2 } from "lucide-react";
+import { Copy, Loader2, Plus, Share2, Trash2 } from "lucide-react";
 
 import { SectionCard } from "./SectionCard";
 import { createTeenToken, deleteTeenToken, listTeenTokens } from "@/lib/family.functions";
@@ -21,7 +21,7 @@ import type {
   TimeSlot,
   WellbeingItem,
 } from "@/lib/clar-storage";
-import { ladeIcsHerunter, periodeAlsIcs } from "@/lib/ics-export";
+import { EintragKalenderCard } from "./EintragKalenderCard";
 import {
   MEDICATION_TYPE_LABELS,
   SLOT_LABELS,
@@ -787,13 +787,6 @@ export function SettingsView({ settings, logs, onChange, onImport, userId }: Pro
             </div>
             <button
               type="button"
-              onClick={() => ladeIcsHerunter(periodeAlsIcs(activePeriod), activePeriod.name || "clar-periode")}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"
-            >
-              <Download className="h-4 w-4" /> Kalender erneut exportieren
-            </button>
-            <button
-              type="button"
               onClick={() => setPendingDeletePeriod(activePeriod)}
               className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-destructive/40 px-4 py-2.5 text-sm font-semibold text-destructive hover:bg-destructive/5"
             >
@@ -813,6 +806,10 @@ export function SettingsView({ settings, logs, onChange, onImport, userId }: Pro
 
       {activePeriod && (
         <>
+          <SectionCard title="Erinnerungen">
+            <EintragKalenderCard settings={settings} onSettingsChange={onChange} />
+          </SectionCard>
+
           <SectionCard title="Beobachtungsperiode">
             <button
               type="button"

@@ -1,7 +1,7 @@
 // Kalenderdateien zum Herunterladen. Zeiten ohne Zeitzone: es gilt die Uhr des Geräts.
-import { SLOT_LABELS, TIME_SLOTS, type Medication, type ObservationPeriod } from "@/lib/clar-storage";
+import type { Medication } from "@/lib/clar-storage";
 
-type Serie = { uid: string; tag: string; zeit: string; titel: string; bis?: string };
+type Serie = { uid: string; tag: string; zeit: string; titel: string };
 
 const ZEIT = /^(\d{1,2}):(\d{2})$/;
 
@@ -21,7 +21,7 @@ function baueIcs(serien: Serie[]): string {
         `DTSTAMP:${stempel}`,
         `DTSTART:${kompakt(s.tag)}T${m[1].padStart(2, "0")}${m[2]}00`,
         "DURATION:PT15M",
-        `RRULE:FREQ=DAILY${s.bis ? `;UNTIL=${kompakt(s.bis)}T235900` : ""}`,
+        "RRULE:FREQ=DAILY",
         `SUMMARY:${s.titel}`,
         "BEGIN:VALARM",
         "ACTION:DISPLAY",
@@ -34,18 +34,6 @@ function baueIcs(serien: Serie[]): string {
     "END:VCALENDAR",
     "",
   ].join("\r\n");
-}
-
-export function periodeAlsIcs(period: ObservationPeriod): string {
-  return baueIcs(
-    TIME_SLOTS.map((slot) => ({
-      uid: `${period.id}-${slot}`,
-      tag: period.startDate,
-      zeit: period.timeSlots[slot] ?? "",
-      titel: `clar ${SLOT_LABELS[slot]} erfassen`,
-      bis: period.endDate,
-    })),
-  );
 }
 
 /** Einnahmezeiten eines Medikaments, die eine Uhrzeit haben. */

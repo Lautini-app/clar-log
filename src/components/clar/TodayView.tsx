@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import { CheckinFlow } from "./CheckinFlow";
+import { EintragKalenderCard } from "./EintragKalenderCard";
 import { SectionCard } from "./SectionCard";
 import { useLocalReminderAvailable } from "./useLocalReminderAvailable";
 import { sendTestReminder } from "@/lib/local-reminders";
@@ -207,6 +208,7 @@ export function MedicationEditor({
 
 export function Onboarding({ settings, onSettingsChange, userId, onDone }: Pick<Props, "settings" | "onSettingsChange" | "userId"> & { onDone?: () => void }) {
   const [step, setStep] = useState(0);
+  const [gestartet, setGestartet] = useState(false);
   const [draft, setDraft] = useState<ObservationPeriod>(() => createPeriod());
 
   const updateDraft = (patch: Partial<ObservationPeriod>) =>
@@ -389,6 +391,7 @@ export function Onboarding({ settings, onSettingsChange, userId, onDone }: Pick<
       body: (
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">Wann soll {isParentFlow ? "dein Kind" : "du"} erinnert werden?</p>
+          <p className="text-xs text-muted-foreground">Nach dem Start kannst du dir diese Zeiten in deinen Kalender legen.</p>
           <div className="grid gap-3">
             {TIME_SLOTS.map((slot) => (
               <label key={slot} className="rounded-2xl border border-border bg-card p-4">
@@ -441,6 +444,26 @@ export function Onboarding({ settings, onSettingsChange, userId, onDone }: Pick<
   // avoid unused-var lint for userId (kept in signature for API compat)
   void userId;
 
+  if (gestartet) {
+    return (
+      <div className="space-y-4 pb-32">
+        <header className="pt-2">
+          <h1 className="mt-1 text-2xl font-semibold">Deine Periode läuft</h1>
+        </header>
+        <SectionCard title="Möchtest du erinnert werden?">
+          <EintragKalenderCard settings={settings} onSettingsChange={onSettingsChange} />
+        </SectionCard>
+        <button
+          type="button"
+          onClick={() => onDone?.()}
+          className="w-full rounded-2xl border border-border bg-card px-4 py-3 text-sm font-semibold text-primary"
+        >
+          Weiter zum Tagebuch
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4 pb-32">
       <header className="pt-2">
@@ -460,7 +483,7 @@ export function Onboarding({ settings, onSettingsChange, userId, onDone }: Pick<
           {step === steps.length - 1 ? (
             <button
               type="button"
-              onClick={() => { savePeriodWithInvite(settings, draft, onSettingsChange); onDone?.(); }}
+              onClick={() => { savePeriodWithInvite(settings, draft, onSettingsChange); setGestartet(true); }}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
             >
               <Check className="h-4 w-4" /> Periode starten

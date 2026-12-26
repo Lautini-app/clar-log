@@ -334,6 +334,8 @@ export type Settings = {
   periods: ObservationPeriod[];
   customWellbeingItems: WellbeingItem[];
   language: Language;
+  /** Schlüssel für das Kalender-Abo der eigenen Erinnerungszeiten (api/calendar/eintrag). */
+  kalenderToken?: string;
 };
 
 export type Store = {
@@ -673,6 +675,7 @@ export function normalizeSettings(incoming?: LegacySettings): Settings {
       periods,
       customWellbeingItems: incoming.customWellbeingItems ?? [],
       language: incoming.language ?? "de",
+      ...(incoming.kalenderToken ? { kalenderToken: incoming.kalenderToken } : {}),
     };
   }
 
@@ -692,6 +695,7 @@ export function normalizeSettings(incoming?: LegacySettings): Settings {
     ...defaultSettings,
     customWellbeingItems: incoming?.customWellbeingItems ?? [],
     language: incoming?.language ?? "de",
+    ...(incoming?.kalenderToken ? { kalenderToken: incoming.kalenderToken } : {}),
     periods: legacyMeds
       ? [
           createPeriod({
