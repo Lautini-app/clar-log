@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Settings } from "@/lib/clar-storage";
+import { appleKalenderAdresse } from "@/lib/kalender-abo";
 
 function neuerToken(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
@@ -19,14 +20,15 @@ export function EintragKalenderCard({
   const [adresse, setAdresse] = useState<string | null>(null);
 
   // Den Abo-Schlüssel erst anlegen, wenn jemand die Erinnerungen wirklich will.
-  const feed = () => {
+  const schluessel = () => {
     const token = settings.kalenderToken ?? neuerToken();
     if (!settings.kalenderToken) onSettingsChange({ kalenderToken: token });
-    return `${window.location.host}/api/calendar/eintrag/${token}.ics`;
+    return token;
   };
+  const feed = () => `${window.location.host}/api/calendar/eintrag/${schluessel()}.ics`;
 
   const apple = () => {
-    window.open(`webcal://${feed()}`, "_blank");
+    window.open(appleKalenderAdresse("eintrag", schluessel()), "_blank");
     setGeoeffnet("apple");
   };
   const google = () => {
@@ -68,14 +70,10 @@ export function EintragKalenderCard({
       </button>
 
       {geoeffnet === "apple" && (
-        <ol
-          role="status"
-          className="list-decimal space-y-1 rounded-2xl border border-border bg-background p-3 pl-8 text-sm"
-        >
-          <li>Fragt Apple nach einer «unsicheren Verbindung»: «Fortfahren» tippen.</li>
-          <li>«Abonnieren» tippen, dann «Hinzufügen».</li>
-          <li>Fertig. Hier musst du nichts speichern.</li>
-        </ol>
+        <p role="status" className="rounded-2xl border border-border bg-background p-3 text-sm">
+          Tippe im neuen Fenster auf «Abonnieren», danach auf «Hinzufügen». Fertig. Hier musst du
+          nichts speichern.
+        </p>
       )}
       {geoeffnet === "google" && (
         <p role="status" className="rounded-2xl border border-border bg-background p-3 text-sm">
