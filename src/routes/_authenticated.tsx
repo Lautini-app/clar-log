@@ -24,6 +24,7 @@ import {
 import { isClosedBetaAllowed } from "@/lib/closed-beta";
 import { getEmailConsent } from "@/lib/email-consent";
 import { EmailConsentModal } from "@/components/clar/EmailConsentModal";
+import { ZugangGate } from "@/components/clar/ZugangGate";
 import { LocalReminderScheduler } from "@/components/clar/LocalReminderScheduler";
 
 function LoadingScreen() {
@@ -281,7 +282,7 @@ function AuthenticatedLayout() {
     { to: "/einstellungen", label: "Konto", Icon: SettingsIcon },
   ];
 
-  return (
+  const app = (
     <div className="min-h-screen bg-background text-foreground">
       <div className="mx-auto max-w-md px-4 pt-4 pb-24">
         <div className="clar-brand-header"><ClarBrand app="log" /></div>
@@ -315,4 +316,8 @@ function AuthenticatedLayout() {
       </nav>
     </div>
   );
+
+  // Beobachtende tragen nur bei und brauchen nie ein eigenes Abo.
+  if (pathname === "/beobachten") return app;
+  return <ZugangGate userId={userId}>{app}</ZugangGate>;
 }
