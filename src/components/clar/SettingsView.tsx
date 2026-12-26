@@ -21,6 +21,7 @@ import type {
   TimeSlot,
   WellbeingItem,
 } from "@/lib/clar-storage";
+import { ladeIcsHerunter, periodeAlsIcs } from "@/lib/ics-export";
 import {
   MEDICATION_TYPE_LABELS,
   SLOT_LABELS,
@@ -505,35 +506,6 @@ function TeenLinkSettings({ ownerId, periodId }: { ownerId: string; periodId: st
   );
 }
 
-function makeIcs(period: ObservationPeriod) {
-  const stamp = new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-  return [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//clar//Konto//DE",
-    ...TIME_SLOTS.flatMap((slot) => [
-      "BEGIN:VEVENT",
-      `UID:${period.id}-${slot}@clar`,
-      `DTSTAMP:${stamp}`,
-      `DTSTART:${period.startDate.replace(/-/g, "")}T${period.timeSlots[slot].replace(":", "")}00`,
-      `RRULE:FREQ=DAILY;UNTIL:${period.endDate.replace(/-/g, "")}T235900`,
-      `SUMMARY:clar ${SLOT_LABELS[slot]} erfassen`,
-      "END:VEVENT",
-    ]),
-    "END:VCALENDAR",
-  ].join("\r\n");
-}
-
-function downloadIcs(period: ObservationPeriod) {
-  const blob = new Blob([makeIcs(period)], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${period.name || "clar-periode"}.ics`;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
 function upsertPeriod(settings: Settings, period: ObservationPeriod, onChange: Props["onChange"]) {
   onChange({
     activePeriodId: period.id,
@@ -815,7 +787,7 @@ export function SettingsView({ settings, logs, onChange, onImport, userId }: Pro
             </div>
             <button
               type="button"
-              onClick={() => downloadIcs(activePeriod)}
+              onClick={() => ladeIcsHerunter(periodeAlsIcs(activePeriod), activePeriod.name || "clar-periode")}
               className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground"
             >
               <Download className="h-4 w-4" /> Kalender erneut exportieren
