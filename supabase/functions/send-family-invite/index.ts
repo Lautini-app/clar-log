@@ -1,3 +1,8 @@
+// Einladungsmail von clar·log.
+// POST { token, role? }   Authorization: Bearer <Sitzung der einladenden Person>
+// Empfänger und Name kommen aus clar_log.family_invites, nie aus dem Aufruf.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -17,11 +22,32 @@ Deno.serve(async (req) => {
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
     if (!RESEND_API_KEY) return json({ error: "RESEND_API_KEY not configured" }, 500);
 
-    const { toEmail, toName, role, token } = await req.json();
-    if (!toEmail || !token) return json({ error: "Missing toEmail or token" }, 400);
+    const { token, role: requestedRole } = await req.json();
+    if (typeof token !== "string" || !token) return json({ error: "Missing token" }, 400);
 
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL")!,
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+      { auth: { persistSession: false } },
+    );
+    const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const { data: caller } = await admin.auth.getUser(jwt);
+    if (!caller?.user) return json({ error: "Nicht angemeldet" }, 401);
+
+    const { data: inv } = await admin.schema("clar_log").from("family_invites")
+      .select("email, name, role")
+      .eq("token", token)
+      .eq("admin_user_id", caller.user.id)
+      .eq("status", "pending")
+      .gt("expires_at", new Date().toISOString())
+      .maybeSingle();
+    if (!inv) return json({ error: "Keine Berechtigung für diese Einladung" }, 403);
+
+    const toEmail = inv.email;
+    const toName = inv.name;
+    const role = requestedRole in ROLE_LABELS ? requestedRole : inv.role;
     const APP_URL = Deno.env.get("APP_URL") ?? "https://clar.log.lautini.ch";
-    const inviteUrl = `${APP_URL}/einladung/${token}`;
+    const inviteUrl = `${APP_URL}/einladung/${encodeURIComponent(token)}`;
     const roleText = ROLE_LABELS[role] ?? role;
     const safeName = String(toName ?? "").trim();
 
