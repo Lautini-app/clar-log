@@ -12,6 +12,7 @@ import { CheckinFlow } from "./CheckinFlow";
 import { SectionCard } from "./SectionCard";
 import { useLocalReminderAvailable } from "./useLocalReminderAvailable";
 import { sendTestReminder } from "@/lib/local-reminders";
+import { einnahmeZeiten, ladeIcsHerunter, medikamentAlsIcs } from "@/lib/ics-export";
 import { hasObservationToday, submitObserverObservation } from "@/lib/clar-observers";
 import type {
   DayLog,
@@ -30,6 +31,7 @@ import {
   createMedication,
   createPeriod,
   getActivePeriod,
+  todayKey,
 } from "@/lib/clar-storage";
 
 type Props = {
@@ -162,12 +164,20 @@ export function MedicationEditor({
                     Erinnerung aufs iPhone
                   </label>
                 )}
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={med.remindCalendar ?? false} onChange={(e) => update(med.id, { remindCalendar: e.target.checked })} className="rounded" />
-                  Kalender-Eintrag erstellen
-                </label>
+                {einnahmeZeiten(med).length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Trage oben eine Uhrzeit ein, dann kannst du sie in deinen Kalender übernehmen.</p>
+                ) : reminders.inApp ? (
+                  <p className="text-xs text-muted-foreground">Die Einnahmezeiten für deinen Kalender bekommst du im Browser auf clar.log.lautini.ch.</p>
+                ) : (
+                  <>
+                    <button type="button" onClick={() => ladeIcsHerunter(medikamentAlsIcs(med, todayKey()), "clar-log-einnahme")} className="self-start rounded-full bg-secondary px-3 py-1 text-xs font-medium">
+                      Einnahmezeiten in den Kalender
+                    </button>
+                    <p className="text-xs text-muted-foreground">Täglich, mit Alarm. Der Name des Medikaments steht nicht im Kalender.</p>
+                  </>
+                )}
                 {!reminders.available && (
-                  <p className="text-xs text-muted-foreground">Erinnerungen aufs iPhone folgen bald. Bis dann: Kalender-Abo in den Einstellungen.</p>
+                  <p className="text-xs text-muted-foreground">Mitteilungen aufs iPhone folgen später.</p>
                 )}
                 {reminders.available && !reminders.inApp && med.remindPush && (
                   <p className="text-xs text-muted-foreground">Erinnerungen kommen nur in der clar-App auf dem iPhone.</p>
