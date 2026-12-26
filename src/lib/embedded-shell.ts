@@ -17,6 +17,7 @@
 //   2. window.ReactNativeWebView.postMessage — RN WebView
 //   3. window.parent.postMessage            — Web-Iframe-Embed
 
+import { isTrustedSender } from "@/lib/trusted-sender";
 import { supabase } from "@/integrations/supabase/client";
 
 declare global {
@@ -149,6 +150,7 @@ export function installShellBridge(): () => void {
   if (typeof window === "undefined") return () => {};
 
   const handler = async (event: MessageEvent) => {
+    if (!isTrustedSender(event.origin)) return;
     const msg = parseInbound(event.data);
     if (!msg) return;
     if (msg.type === "clar:session") {
