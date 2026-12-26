@@ -244,26 +244,37 @@ function statusLabel(status: string) {
   return "ausstehend";
 }
 
+// Vor der Wahl sind alle Antworten neutral. Erst die gewählte Antwort erhält
+// Farbe: heller Grund, dunkle Schrift, deutlicher Rahmen (Kontrast über 4.5:1).
+const NEUTRAL_ANSWER: React.CSSProperties = {
+  backgroundColor: "var(--color-card)",
+  color: "var(--color-foreground)",
+  borderColor: "var(--color-border)",
+};
+
+function selectedAnswer(background: string, text: string): React.CSSProperties {
+  return {
+    backgroundColor: background,
+    color: text,
+    borderColor: text,
+    boxShadow: `inset 0 0 0 1px ${text}`,
+  };
+}
+
 function scaleStyle(val: number, positive: boolean, selected: boolean): React.CSSProperties {
-  const pos = ["#f97316","#facc15","#86efac","#16a34a"];
-  const neg = ["#16a34a","#86efac","#facc15","#f97316"];
-  const posT = ["#7c2d12","#713f12","#14532d","#14532d"];
-  const negT = ["#14532d","#14532d","#713f12","#7c2d12"];
-  const colors = positive ? pos : neg;
-  const texts  = positive ? posT : negT;
-  const i = val - 1;
-  return selected
-    ? { backgroundColor: colors[i], color: "#fff", borderColor: colors[i] }
-    : { backgroundColor: colors[i] + "25", color: texts[i], borderColor: colors[i] + "60" };
+  if (!selected) return NEUTRAL_ANSWER;
+  const pos = [
+    ["#fed7aa", "#7c2d12"],
+    ["#fef08a", "#713f12"],
+    ["#bbf7d0", "#14532d"],
+    ["#86efac", "#14532d"],
+  ];
+  const [background, text] = pos[positive ? val - 1 : 4 - val];
+  return selectedAnswer(background, text);
 }
 
 function emotionStyle(val: number, positive: boolean | null, selected: boolean): React.CSSProperties {
-  if (positive === null) {
-    const g = ["#e5e7eb","#d1d5db","#9ca3af","#6b7280"];
-    return selected
-      ? { backgroundColor: g[val-1], color: "#111827", borderColor: g[val-1] }
-      : { backgroundColor: g[val-1] + "25", color: "#444441", borderColor: g[val-1] };
-  }
+  if (positive === null) return selected ? selectedAnswer("#d1d5db", "#111827") : NEUTRAL_ANSWER;
   return scaleStyle(val, positive, selected);
 }
 
@@ -321,6 +332,7 @@ function ScaleInput({ value, onChange, itemId }: { value?: number; onChange: (va
             key={step.val}
             type="button"
             onClick={() => onChange(step.val)}
+            aria-pressed={value === step.val}
             style={scaleStyle(step.val, positive, value === step.val)}
             className={
               options
@@ -415,10 +427,11 @@ function EmotionsInput({ value, onChange, childMode }: { value?: Record<string, 
                       {SCALE_STEPS.map((step) => (
                         <button key={step.val} type="button"
                           onClick={() => onChange({ ...current, [emotion]: step.val })}
+                          aria-pressed={current[emotion] === step.val}
                           className="rounded-xl border py-2 text-[11px] font-semibold transition-all"
                           style={current[emotion] === step.val
-                            ? { background: childCfg.color, color: childCfg.textColor, borderColor: childCfg.color }
-                            : { background: "transparent", color: "#888780", borderColor: "#e0dfd8" }}>
+                            ? { background: `color-mix(in srgb, ${childCfg.color} 45%, white)`, color: childCfg.textColor, borderColor: childCfg.textColor, boxShadow: `inset 0 0 0 1px ${childCfg.textColor}` }
+                            : NEUTRAL_ANSWER}>
                           {step.label}
                         </button>
                       ))}
@@ -428,6 +441,7 @@ function EmotionsInput({ value, onChange, childMode }: { value?: Record<string, 
                       {SCALE_STEPS.map((step) => (
                         <button key={step.val} type="button"
                           onClick={() => onChange({ ...current, [emotion]: step.val })}
+                          aria-pressed={current[emotion] === step.val}
                           style={emotionStyle(step.val, group.positive, current[emotion] === step.val)}
                           className="rounded-xl border py-2 text-[11px] font-semibold transition-all">
                           {step.label}
@@ -460,10 +474,10 @@ function EnergyInput({ value, onChange }: { value?: number; onChange: (v: number
     <div className="space-y-3">
       <div className="grid grid-cols-4 gap-2">
         {levels.map((l) => (
-          <button key={l.val} type="button" onClick={() => onChange(l.val)}
+          <button key={l.val} type="button" onClick={() => onChange(l.val)} aria-pressed={value === l.val}
             style={value === l.val
               ? { backgroundColor: l.bg, borderColor: l.border, color: l.color, borderWidth: 2 }
-              : { backgroundColor: "transparent", borderColor: "#e0dfd8", color: "#888780", borderWidth: 1 }}
+              : { backgroundColor: "transparent", borderColor: "#e0dfd8", color: "var(--color-foreground)", borderWidth: 1 }}
             className="rounded-2xl border py-4 flex flex-col items-center gap-2 transition-all">
             <div className="flex gap-0.5 items-end h-6">
               {[1,2,3,4].map(i => (
